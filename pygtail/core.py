@@ -158,8 +158,10 @@ class Pygtail(object):
 
 
     def __del__(self):
-        if self._filehandle():
-            self._filehandle().close()
+        # Only close a handle that is already open. Going through _filehandle()
+        # would open the file, which fails once the log has been removed.
+        if getattr(self, 'fh', None) is not None and not self._is_closed():
+            self.fh.close()
 
     def __iter__(self):
         return self
