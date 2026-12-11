@@ -405,6 +405,19 @@ class PygtailTest(unittest.TestCase):
             self.assertGreaterEqual(offsets[i], offsets[i])
             self.assertGreaterEqual(offsets[i+1], offsets[i])
 
+    def test_del_does_not_reopen_removed_file(self):
+        pygtail = Pygtail(self.logfile.name)
+        os.remove(self.logfile.name)
+        pygtail.__del__()  # used to open the file and raise FileNotFoundError
+        self.assertIsNone(pygtail.fh)
+
+    def test_del_closes_open_handle(self):
+        pygtail = Pygtail(self.logfile.name)
+        pygtail.readlines()
+        fh = pygtail.fh
+        pygtail.__del__()
+        self.assertTrue(fh.closed)
+
 def main():
     unittest.main(buffer=True)
 
