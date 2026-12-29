@@ -271,7 +271,9 @@ class Pygtail(object):
         fh = open(tmp_filename, "w")
         fh.write("%s\n%s\n" % (inode, offset))
         fh.close()
-        os.rename(tmp_filename, self.offset_file)  # atomic file update, safer
+        # atomic file update, safer. os.replace also overwrites an existing offset file on
+        # Windows, where os.rename fails. Python 2 only has os.rename.
+        getattr(os, "replace", os.rename)(tmp_filename, self.offset_file)
         self.since_update = 0
 
     def write_offset_to_file(self, offset):
