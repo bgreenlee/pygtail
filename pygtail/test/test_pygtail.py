@@ -67,6 +67,29 @@ class PygtailTest(unittest.TestCase):
         new_pygtail = Pygtail(self.logfile.name)
         self.assertEqual(new_pygtail.read(), new_lines)
 
+    @unittest.skipIf(PY2, "Python 2 has no os.replace")
+    def test_offset_file_is_replaced_when_it_exists(self):
+        # On Windows, os.rename can't overwrite a file, so it fails once the
+        # offset file exists. Simulate that on every platform.
+        real_rename = os.rename
+
+        def rename_without_overwrite(src, dst):
+            if os.path.exists(dst):
+                raise OSError("%s already exists" % dst)
+            real_rename(src, dst)
+
+        os.rename = rename_without_overwrite
+        try:
+            pygtail = Pygtail(self.logfile.name)
+            self.assertEqual(pygtail.read(), self.test_str)
+            new_lines = "4\n5\n"
+            self.append(new_lines)
+            new_pygtail = Pygtail(self.logfile.name)
+            self.assertEqual(new_pygtail.read(), new_lines)
+            self.assertEqual(Pygtail(self.logfile.name).read(), None)
+        finally:
+            os.rename = real_rename
+
     def test_read_from_the_file_end(self):
         pygtail = Pygtail(self.logfile.name, read_from_end=True)
         self.assertEqual(pygtail.read(), None)
