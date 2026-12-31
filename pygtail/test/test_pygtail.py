@@ -294,6 +294,31 @@ class PygtailTest(unittest.TestCase):
         for line in pygtail:
             previous_lines += 1
 
+    def test_rename_before_first_read(self):
+        self.test_readlines()
+        pygtail = Pygtail(self.logfile.name)
+        self.append("last\n")
+        os.rename(self.logfile.name, self.logfile.name + ".1")
+        self.append("new\n")
+
+        self.assertEqual(pygtail.readlines(), ["last\n", "new\n"])
+        with open(self.logfile.name + ".offset") as saved:
+            self.assertEqual(int(next(saved)), os.stat(self.logfile.name).st_ino)
+            self.assertEqual(int(next(saved)), os.stat(self.logfile.name).st_size)
+        self.append("next\n")
+        self.assertEqual(Pygtail(self.logfile.name).readlines(), ["next\n"])
+
+    def test_unknown_rotation_before_first_read(self):
+        self.test_readlines()
+        pygtail = Pygtail(self.logfile.name)
+        # No matching archive is available, and the new file is longer.
+        os.rename(self.logfile.name, self.logfile.name + ".other")
+        try:
+            self.append("first\nsecond\n")
+            self.assertEqual(pygtail.readlines(), ["first\n", "second\n"])
+        finally:
+            os.remove(self.logfile.name + ".other")
+
     def test_renamecreate(self):
         """
         Tests "renamecreate" semantics where the currently processed file gets renamed and the

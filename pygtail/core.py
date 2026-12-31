@@ -238,6 +238,13 @@ class Pygtail(object):
             else:
                 raise
 
+    def _open_file(self, filename):
+        if filename.endswith('.gz'):
+            return gzip.open(filename, 'r')
+        if PY3:
+            return open(filename, "r", 1, encoding=self.encoding)
+        return io.open(filename, "r", 1, encoding=self.encoding)
+
     def _filehandle(self):
         """
         Return a filehandle to the file being tailed, with the position set
@@ -245,13 +252,17 @@ class Pygtail(object):
         """
         if not self.fh or self._is_closed():
             self._counter += 1
-            filename = self.rotated_logfile or self.filename
-            if filename.endswith('.gz'):
-                self.fh = gzip.open(filename, 'r')
-            elif PY3:
-                self.fh = open(filename, "r", 1, encoding=self.encoding)
-            else:
-                self.fh = io.open(filename, "r", 1, encoding=self.encoding)
+            self.fh = self._open_file(self.rotated_logfile or self.filename)
+            # Rotation can happen between loading the checkpoint and opening
+            # the log. Never apply the old position to a replacement inode.
+            if self._counter == 1 and self.offset_file_inode and not self.rotated_logfile and \
+                    fstat(self.fh.fileno()).st_ino != self.offset_file_inode:
+                self.rotated_logfile = self._determine_rotated_logfile()
+                if self.rotated_logfile:
+                    self.fh.close()
+                    self.fh = self._open_file(self.rotated_logfile)
+                else:
+                    self.offset = 0
             if self.read_from_end and not exists(self.offset_file):
                 self.fh.seek(0, os.SEEK_END)
             else:
