@@ -120,6 +120,10 @@ class Pygtail(object):
     def __init__(self, filename, offset_file=None, paranoid=False, copytruncate=True,
                  every_n=0, on_update=False, read_from_end=False, log_patterns=None, full_lines=False,
                  save_on_end=True, encoding=None):
+        if hasattr(os, "fspath"):
+            filename = os.fspath(filename)
+            if offset_file is not None:
+                offset_file = os.fspath(offset_file)
         self.filename = filename
         self.paranoid = paranoid
         self.every_n = every_n
