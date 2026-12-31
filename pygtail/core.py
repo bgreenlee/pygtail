@@ -251,8 +251,8 @@ class Pygtail(object):
         to the current offset.
         """
         if not self.fh or self._is_closed():
-            self._counter += 1
             self.fh = self._open_file(self.rotated_logfile or self.filename)
+            self._counter += 1
             # Rotation can happen between loading the checkpoint and opening
             # the log. Never apply the old position to a replacement inode.
             if self._counter == 1 and self.offset_file_inode and not self.rotated_logfile and \

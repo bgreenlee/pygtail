@@ -308,6 +308,19 @@ class PygtailTest(unittest.TestCase):
         self.append("next\n")
         self.assertEqual(Pygtail(self.logfile.name).readlines(), ["next\n"])
 
+    def test_retry_first_read_during_rotation(self):
+        self.test_readlines()
+        pygtail = Pygtail(self.logfile.name)
+        self.append("last\n")
+        os.rename(self.logfile.name, self.logfile.name + ".1")
+        self.assertRaises(IOError, pygtail.readlines)
+
+        self.append("new\n")
+        self.assertEqual(pygtail.readlines(), ["last\n", "new\n"])
+        with open(self.logfile.name + ".offset") as saved:
+            self.assertEqual(int(next(saved)), os.stat(self.logfile.name).st_ino)
+            self.assertEqual(int(next(saved)), os.stat(self.logfile.name).st_size)
+
     def test_unknown_rotation_before_first_read(self):
         self.test_readlines()
         pygtail = Pygtail(self.logfile.name)
