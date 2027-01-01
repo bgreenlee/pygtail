@@ -46,6 +46,16 @@ class PygtailTest(unittest.TestCase):
             if os.path.exists(tmpfile):
                 os.remove(tmpfile)
 
+    @unittest.skipUnless(hasattr(os, "fspath"), "requires path protocol support")
+    def test_resume_with_path_objects(self):
+        from pathlib import Path
+
+        log = Path(self.logfile.name)
+        state = Path(self.logfile.name + ".offset")
+        self.assertEqual(Pygtail(log, offset_file=state).readlines(), self.test_lines)
+        self.append("four\n")
+        self.assertEqual(Pygtail(log, offset_file=state).readlines(), ["four\n"])
+
     def test_read(self):
         pygtail = Pygtail(self.logfile.name)
         self.assertEqual(pygtail.read(), self.test_str)
