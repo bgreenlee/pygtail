@@ -45,11 +45,32 @@ In your code:
 
 .. code:: python
 
+    import sys
+
     from pygtail import Pygtail
 
     for line in Pygtail("some.log"):
         sys.stdout.write(line)
 
+To follow a growing log, poll it in a loop. Let each pass reach the end of
+the file so Pygtail saves its offset. The next pass resumes there.
+``full_lines=True`` leaves a partial line for the next pass.
+
+.. code:: python
+
+    import sys
+    import time
+
+    from pygtail import Pygtail
+
+    while True:
+        for line in Pygtail("some.log", full_lines=True):
+            sys.stdout.write(line)
+        sys.stdout.flush()
+        time.sleep(0.5)
+
+This assumes the log path exists at each poll. To skip existing content
+when there is no offset file, also pass ``read_from_end=True``.
 
 An example showing iterating over lines with offsets and manual control over offset updates:
 
