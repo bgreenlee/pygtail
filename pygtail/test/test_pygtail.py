@@ -209,6 +209,37 @@ class PygtailTest(unittest.TestCase):
         pygtail = Pygtail(self.logfile.name, copytruncate=True)
         self.assertEqual(pygtail.read(), new_lines)
 
+    def test_copytruncate_between_reads(self):
+        pygtail = Pygtail(self.logfile.name)
+        self.assertEqual(pygtail.read(), self.test_str)
+        self.append("last\n")
+        self.copytruncate()
+        self.append("new\n")
+
+        self.assertEqual(pygtail.readlines(), ["last\n", "new\n"])
+        self.assertEqual(pygtail.readlines(), [])
+        self.append("next\n")
+        self.assertEqual(Pygtail(self.logfile.name).readlines(), ["next\n"])
+
+    def test_copytruncate_after_read_from_end(self):
+        pygtail = Pygtail(self.logfile.name, read_from_end=True, save_on_end=False)
+        self.assertEqual(pygtail.readlines(), [])
+        self.copytruncate()
+        self.append("new\n")
+        self.assertEqual(pygtail.readlines(), ["new\n"])
+        self.assertFalse(os.path.exists(self.logfile.name + ".offset"))
+
+    def test_truncate_before_first_read(self):
+        self.test_readlines()
+        pygtail = Pygtail(self.logfile.name)
+        with open(self.logfile.name, "w") as log:
+            log.write("new\n")
+
+        self.assertEqual(pygtail.readlines(), ["new\n"])
+        with open(self.logfile.name + ".offset") as saved:
+            self.assertEqual(int(next(saved)), os.stat(self.logfile.name).st_ino)
+            self.assertEqual(int(next(saved)), os.stat(self.logfile.name).st_size)
+
     def _test_copytruncate_larger(self, onoff):
         self.test_readlines()
         self.copytruncate()

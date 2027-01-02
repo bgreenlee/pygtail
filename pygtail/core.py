@@ -263,7 +263,7 @@ class Pygtail(object):
                     self.fh = self._open_file(self.rotated_logfile)
                 else:
                     self.offset = 0
-            if self.read_from_end and not exists(self.offset_file):
+            if self._counter == 1 and self.read_from_end and not exists(self.offset_file):
                 self.fh.seek(0, os.SEEK_END)
             else:
                 self.fh.seek(self.offset)
@@ -374,6 +374,18 @@ class Pygtail(object):
     def _get_next_line(self):
         curr_offset = self._filehandle().tell()
         line = self._filehandle().readline()
+        if not line and self.copytruncate and not self.rotated_logfile:
+            # A copytruncate can happen after opening the log. Compare byte
+            # positions, since a text stream's tell() can be an opaque cookie.
+            fd = self.fh.fileno()
+            current = fstat(fd)
+            if os.lseek(fd, 0, os.SEEK_CUR) > current.st_size:
+                self.offset_file_inode = current.st_ino
+                self.rotated_logfile = self._determine_rotated_logfile()
+                self.offset = curr_offset if self.rotated_logfile else 0
+                self.fh.close()
+                curr_offset = self._filehandle().tell()
+                line = self.fh.readline()
         if self.full_lines:
             if not line.endswith('\n'):
                 self._filehandle().seek(curr_offset)
