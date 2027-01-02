@@ -67,6 +67,21 @@ class PygtailTest(unittest.TestCase):
         new_pygtail = Pygtail(self.logfile.name)
         self.assertEqual(new_pygtail.read(), new_lines)
 
+    def test_poll_complete_lines_across_rotation(self):
+        def poll():
+            return list(Pygtail(self.logfile.name, full_lines=True))
+
+        self.assertEqual(poll(), self.test_lines)
+        self.append("4\npar")
+        self.assertEqual(poll(), ["4\n"])
+        self.assertEqual(poll(), [])
+
+        self.append("tial\n")
+        os.rename(self.logfile.name, self.logfile.name + ".1")
+        self.append("5\n")
+        self.assertEqual(poll(), ["partial\n", "5\n"])
+        self.assertEqual(poll(), [])
+
     def test_read_from_the_file_end(self):
         pygtail = Pygtail(self.logfile.name, read_from_end=True)
         self.assertEqual(pygtail.read(), None)
